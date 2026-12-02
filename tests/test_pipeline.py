@@ -61,3 +61,26 @@ def test_criteria_flags_flat_curve():
     pts["vc"] = [207.5, 203.4, 199.4, 195.5, 191.7]  # the locked MC4 values
     crit = compare.criteria(compare._linear_fit(pts))
     assert crit["C1_flat_ge_215"] == "not triggered" and crit["C2_below_185_at_25"] == "not triggered"
+
+
+def test_pw_calibration_unbiased_near_threshold(cfg):
+    """Calibrators selected on parallax/error > 5 with many near the cut: the
+    truncated likelihood must not shift the zero point (Codex review, PR #1)."""
+    df = mock.cepheids(cfg, n=4000, seed=5)
+    rng = np.random.default_rng(9)
+    e = df["parallax_error"] * 6
+    df["parallax"] = 1 / df["d_true"] + rng.normal(0, e)
+    df["parallax_error"] = e
+    from mwdr4 import distances
+    d, lo, hi, info = distances.cepheid_pw(df, cfg["tracers"]["cepheids"]["cepheid_pw"])
+    assert abs(info["a"] - (-5.95)) < 0.03
+    assert abs(np.median(d / df["d_true"]) - 1) < 0.01
+
+
+def test_bootstrap_propagates_pw_calibration(cfg):
+    """Bootstrap refits the P-W relation, so errors include coefficient uncertainty."""
+    c = config.with_overrides(cfg, {"kinematics.n_bootstrap": 8})
+    df = mock.cepheids(c, n=1500, seed=13)
+    r = analysis.analyse(df, "cepheids", c, progress=lambda *_: None)
+    assert "_pw_inputs" not in r["dist_info"]
+    assert np.nanmedian(r["table"]["vc_err"]) > 0

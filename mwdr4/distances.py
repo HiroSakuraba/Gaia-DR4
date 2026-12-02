@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
+from scipy.stats import norm
 
 LN10 = np.log(10.0)
 
@@ -63,11 +64,8 @@ def external(df, path):
             m["dist_hi_pc"].to_numpy(float) / 1e3, {"method": "external", "path": str(path)})
 
 
-def cepheid_pw(df, opts):
-    """Period-Wesenheit distances, with the relation fitted to the sample's own parallaxes.
-
-    M_W = a + b (log P - 1) + c * [first overtone]; fit in parallax space.
-    """
+def pw_inputs(df, opts):
+    """Arrays needed to fit and apply the period-Wesenheit relation."""
     lam = opts["wesenheit_lambda"]
     W = df["int_average_g"].to_numpy(float) - lam * (
         df["int_average_bp"].to_numpy(float) - df["int_average_rp"].to_numpy(float))
@@ -76,33 +74,58 @@ def cepheid_pw(df, opts):
     x = np.log10(P) - 1.0
     plx = _corrected_parallax(df, opts["apply_bias_correction"])
     perr = df["parallax_error"].to_numpy(float)
-    sig_int = opts["intrinsic_scatter_mag"]
+    k = opts["calib_parallax_over_error_min"]
+    cal = (np.isfinite(W) & np.isfinite(x) & np.isfinite(plx) & (perr > 0)
+           & (plx / perr > k) & (df["ruwe"].to_numpy(float) < opts["calib_ruwe_max"]))
+    return {"W": W, "x": x, "fo": fo, "plx": plx, "perr": perr, "cal_idx": np.flatnonzero(cal),
+            "k": k, "sig_int": opts["intrinsic_scatter_mag"], "lam": lam}
 
-    cal = (np.isfinite(W) & np.isfinite(x) & np.isfinite(plx)
-           & (plx / perr > opts["calib_parallax_over_error_min"])
-           & (df["ruwe"].to_numpy(float) < opts["calib_ruwe_max"]))
-    if cal.sum() < 10:
-        raise RuntimeError(f"only {cal.sum()} Cepheid calibrators pass the cuts")
 
-    def model_plx(theta, sel):
-        a, bb, c = theta
-        M = a + bb * x[sel] + c * fo[sel]
-        return 10 ** (2.0 - 0.2 * (W[sel] - M))
+def fit_pw(inp, cal_idx=None, x0=(-6.0, -3.3, -0.5)):
+    """Fit M_W = a + b (log P - 1) + c [first overtone] in parallax space.
+
+    Calibrators are selected on measured parallax/error > k, which keeps stars
+    with upward-scattered parallaxes near the threshold. The likelihood is
+    therefore truncated: each calibrator's Gaussian is renormalised by the
+    probability that it would pass the cut, P(plx_obs > k sigma | model).
+    """
+    idx = inp["cal_idx"] if cal_idx is None else cal_idx
+    W, x, fo = inp["W"][idx], inp["x"][idx], inp["fo"][idx]
+    plx, perr = inp["plx"][idx], inp["perr"][idx]
+    k, sig_int = inp["k"], inp["sig_int"]
 
     def nll(theta):
-        mp = model_plx(theta, cal)
-        var = perr[cal] ** 2 + (mp * 0.2 * LN10 * sig_int) ** 2
-        return 0.5 * np.sum((plx[cal] - mp) ** 2 / var + np.log(var))
+        a, b, c = theta
+        mp = 10 ** (2.0 - 0.2 * (W - (a + b * x + c * fo)))
+        var = perr**2 + (mp * 0.2 * LN10 * sig_int) ** 2
+        sd = np.sqrt(var)
+        return (0.5 * np.sum((plx - mp) ** 2 / var + np.log(var))
+                + np.sum(norm.logsf((k * perr - mp) / sd)))
 
-    res = minimize(nll, x0=[-6.0, -3.3, -0.5], method="Nelder-Mead",
+    res = minimize(nll, x0=list(x0), method="Nelder-Mead",
                    options={"xatol": 1e-5, "fatol": 1e-6, "maxiter": 20000})
-    a, bb, c = res.x
-    M = a + bb * x + c * fo
-    d = 10 ** (0.2 * (W - M) + 1.0) / 1e3
-    sig_mag = np.hypot(sig_int, 0.02)
+    return res.x, bool(res.success)
+
+
+def pw_distance(inp, coeffs):
+    a, b, c = coeffs
+    M = a + b * inp["x"] + c * inp["fo"]
+    return 10 ** (0.2 * (inp["W"] - M) + 1.0) / 1e3
+
+
+def cepheid_pw(df, opts):
+    """Period-Wesenheit distances, with the relation fitted to the sample's own parallaxes."""
+    inp = pw_inputs(df, opts)
+    if len(inp["cal_idx"]) < 10:
+        raise RuntimeError(f"only {len(inp['cal_idx'])} Cepheid calibrators pass the cuts")
+    coeffs, ok = fit_pw(inp)
+    d = pw_distance(inp, coeffs)
+    sig_mag = np.hypot(inp["sig_int"], 0.02)
     lo, hi = d * 10 ** (-0.2 * sig_mag), d * 10 ** (0.2 * sig_mag)
-    info = {"method": "cepheid_pw", "a": a, "b": bb, "c_first_overtone": c,
-            "n_calibrators": int(cal.sum()), "wesenheit_lambda": lam, "converged": bool(res.success)}
+    info = {"method": "cepheid_pw", "a": float(coeffs[0]), "b": float(coeffs[1]),
+            "c_first_overtone": float(coeffs[2]), "n_calibrators": int(len(inp["cal_idx"])),
+            "wesenheit_lambda": inp["lam"], "converged": ok, "truncated_likelihood": True,
+            "_pw_inputs": inp}
     return d, lo, hi, info
 
 

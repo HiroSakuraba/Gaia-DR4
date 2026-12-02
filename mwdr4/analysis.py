@@ -49,7 +49,9 @@ def prepare(df, tracer, tcfg, cfg):
     if "ruwe_max" in cuts:
         keep &= df["ruwe"].to_numpy(float) < cuts["ruwe_max"]
     sigma_ln = np.where(keep, 0.5 * np.log(np.where(keep, hi / lo, 1.0)), 0.0)
+    pw = dinfo.pop("_pw_inputs", None)
     return {
+        "pw": pw, "keep": keep,
         "ra": df["ra"].to_numpy(float)[keep], "dec": df["dec"].to_numpy(float)[keep],
         "d": d[keep], "sigma_ln": sigma_ln[keep],
         "obs": obs[keep], "C": C[keep], "has_rv": has_rv[keep],
@@ -106,7 +108,17 @@ def analyse(df, tracer, cfg, progress=print):
     boot_vphi = np.full((B, len(tab)), np.nan)
     for i in range(B):
         idx = rng.integers(0, n, n)
-        d = P["d"][idx] * np.exp(rng.normal(0, 1, n) * P["sigma_ln"][idx])
+        d0 = P["d"]
+        if P["pw"] is not None:
+            # Refit the period-Wesenheit relation on resampled calibrators and apply
+            # it to the whole catalogue, so coefficient uncertainty (coherent
+            # distance-scale shifts) reaches the velocity errors.
+            pw = P["pw"]
+            cal = rng.choice(pw["cal_idx"], len(pw["cal_idx"]), replace=True)
+            coeffs, _ = distances.fit_pw(pw, cal, x0=(P["dist_info"]["a"], P["dist_info"]["b"],
+                                                     P["dist_info"]["c_first_overtone"]))
+            d0 = distances.pw_distance(pw, coeffs)[P["keep"]]
+        d = d0[idx] * np.exp(rng.normal(0, 1, n) * P["sigma_ln"][idx])
         t, _ = _binned_curve(P, d, idx, tcfg, cfg, frame, x0s)
         boot[i] = t["vc"].to_numpy()
         boot_vphi[i] = t["vphi"].to_numpy()
