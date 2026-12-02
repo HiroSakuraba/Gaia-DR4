@@ -1,0 +1,7 @@
+data/
+data_mock*/
+results/
+__pycache__/
+*.pyc
+.pytest_cache/
+*credentials*

@@ -1,0 +1,130 @@
+# Default analysis configuration for the Gaia DR4 Milky Way rotation-curve test.
+# Everything here is meant to be iterated on. Every run writes a copy of the
+# config it used (and its SHA-256) next to its results, so any curve can be
+# traced back to the exact choices that produced it.
+
+solar:
+  # GRAVITY Collaboration (2019): R0 = 8.178 kpc. Same R0 as the locked MC4 grid.
+  R0_kpc: 8.178
+  # Bennett & Bovy (2019)
+  z_sun_pc: 20.8
+  # Sun's velocity relative to the Galactic centre. v_y is derived from the
+  # Sgr A* proper motion (Reid & Brunthaler 2020: mu_l = -6.411 mas/yr) and R0,
+  # so the two stay consistent when R0 is varied in a systematics sweep.
+  sgrA_pm_l_masyr: -6.411
+  U_sun_kms: 11.1      # Schoenrich, Binney & Dehnen (2010)
+  W_sun_kms: 7.25      # Schoenrich, Binney & Dehnen (2010)
+
+archive:
+  # Optional: path to a two-line file (username, password) for a Gaia Archive
+  # account. Logged-in users get their own job queue, which matters on busy days.
+  credentials_file: null
+  out_dir: data
+
+tracers:
+  giants:
+    enabled: true
+    # Preselection done server-side. Placeholders in {braces} are filled from
+    # this config. The rough galactocentric radius uses distance_gspphot only
+    # to keep the download small; the analysis distance is chosen below.
+    query: |
+      SELECT g.source_id, g.ra, g.dec, g.l, g.b, g.parallax, g.parallax_error,
+             g.tentative_parallax_bias, g.pmra, g.pmra_error, g.pmdec, g.pmdec_error,
+             g.pmra_pmdec_corr, g.radial_velocity, g.radial_velocity_error, g.ruwe,
+             g.phot_g_mean_mag, g.bp_rp, g.teff, g.logg, g.mh, g.ap_origin,
+             g.distance_gspphot, x.distance_gspphot_lower, x.distance_gspphot_upper
+      FROM gaiadr4.gaia_source AS g
+      LEFT OUTER JOIN gaiadr4.ap_xp AS x ON x.source_id = g.source_id
+      WHERE g.radial_velocity IS NOT NULL
+        AND g.ruwe < {ruwe_max}
+        AND g.logg BETWEEN {logg_min} AND {logg_max}
+        AND g.teff BETWEEN {teff_min} AND {teff_max}
+        AND ABS(g.b) < {abs_b_max}
+        AND g.distance_gspphot IS NOT NULL
+        AND SQRT({R0}*{R0} + POWER(g.distance_gspphot/1000.0*COS(RADIANS(g.b)), 2)
+                 - 2*{R0}*(g.distance_gspphot/1000.0)*COS(RADIANS(g.b))*COS(RADIANS(g.l)))
+            > {R_pre_min}
+    params: {ruwe_max: 1.4, logg_min: 0.0, logg_max: 2.5, teff_min: 3700,
+             teff_max: 5300, abs_b_max: 30, R_pre_min: 6.0}
+    # parallax_bayes | gspphot | external
+    distance_method: parallax_bayes
+    external_distances: null      # CSV with source_id, dist_pc, dist_lo_pc, dist_hi_pc
+    parallax_bayes:
+      apply_bias_correction: true # subtract tentative_parallax_bias (DR4 data model)
+      prior: exp_disc             # edsd | exp_disc
+      edsd_L_kpc: 1.35
+      disc_scale_kpc: 3.0         # exp_disc prior: rho ~ exp(-R/h) along the line of sight
+      max_dist_kpc: 40.0
+      # Beyond ~15 kpc most giants have parallax/error < 3 and the posterior is
+      # prior-dominated; this floor keeps the prior from setting the outer bins.
+      min_parallax_over_error: 3.0
+    cuts:
+      max_frac_dist_err: 0.25     # (hi-lo)/2/median
+      abs_z_max_kpc: 1.0          # relative to the plane (warp ignored by default)
+      phi_wedge_deg: [-30, 30]    # azimuth from the Sun-GC line, Sun at 0
+    jeans:
+      tracer_scale_length_kpc: 3.0   # Eilers et al. (2019) use h_R = 3 kpc
+      sigma_scale_length_kpc: fit    # 'fit' or a number (Eilers fit 21 kpc)
+
+  cepheids:
+    enabled: true
+    query: |
+      SELECT c.source_id, g.ra, g.dec, g.l, g.b, g.parallax, g.parallax_error,
+             g.tentative_parallax_bias, g.pmra, g.pmra_error, g.pmdec, g.pmdec_error,
+             g.pmra_pmdec_corr, g.ruwe, g.radial_velocity, g.radial_velocity_error,
+             c.pf, c.p1_o, c.mode_best_classification, c.type_best_classification,
+             c.int_average_g, c.int_average_bp, c.int_average_rp,
+             c.average_rv, c.average_rv_error, c.metallicity
+      FROM gaiadr4.vari_cepheid AS c
+      JOIN gaiadr4.gaia_source AS g ON g.source_id = c.source_id
+      LEFT OUTER JOIN gaiadr4.lmc_smc_members AS m ON m.source_id = c.source_id
+      WHERE c.type_best_classification = 'DCEP'
+        AND c.mode_best_classification IN ('FUNDAMENTAL', 'FIRST_OVERTONE')
+        AND m.source_id IS NULL
+        AND ABS(g.b) < {abs_b_max}
+    params: {abs_b_max: 30}
+    distance_method: cepheid_pw
+    cepheid_pw:
+      # Gaia Wesenheit W = G - lambda (BP - RP); lambda = 1.90 (Ripepi et al. 2019).
+      wesenheit_lambda: 1.90
+      # Slope, zero point and first-overtone offset are fitted to the data's own
+      # parallaxes (fit is done in parallax space, so no Lutz-Kelker bias).
+      calib_parallax_over_error_min: 5.0
+      calib_ruwe_max: 1.4
+      intrinsic_scatter_mag: 0.10
+      apply_bias_correction: true
+    cuts:
+      ruwe_max: 1.4
+      abs_z_max_kpc: 3.0          # Cepheids trace the warp; keep wide by default
+      phi_wedge_deg: [-180, 180]
+    jeans:
+      tracer_scale_length_kpc: 3.0
+      sigma_scale_length_kpc: fit
+
+kinematics:
+  R_bins_kpc: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 34]
+  min_stars_per_bin: 20
+  outlier_mixture: true        # broad halo-like component to absorb outliers
+  outlier_sigma_kms: 150.0
+  n_bootstrap: 100             # resample stars and redraw distances
+  seed: 20261202
+
+compare:
+  # The locked MC4 prediction (copied verbatim from the locked package;
+  # its SHA-256 is checked against SHA256SUMS of mstg_mw_prediction_2026-10-09.zip).
+  locked_prediction: locked/mw_calibrated_prediction.json
+  # Extra systematic floor added in quadrature to each measured point when
+  # scoring (km/s). Replace with the output of `mwdr4 sweep` once you run it.
+  sys_floor_kms: 3.0
+
+sweep:
+  # Each entry overrides config keys (dotted paths) for one systematics variant.
+  variants:
+    - {name: R0_low,  set: {solar.R0_kpc: 8.12}}
+    - {name: R0_high, set: {solar.R0_kpc: 8.28}}
+    - {name: hR_2.5,  set: {tracers.giants.jeans.tracer_scale_length_kpc: 2.5, tracers.cepheids.jeans.tracer_scale_length_kpc: 2.5}}
+    - {name: hR_3.5,  set: {tracers.giants.jeans.tracer_scale_length_kpc: 3.5, tracers.cepheids.jeans.tracer_scale_length_kpc: 3.5}}
+    - {name: U_sun_low,  set: {solar.U_sun_kms: 9.0}}
+    - {name: U_sun_high, set: {solar.U_sun_kms: 13.0}}
+    - {name: edsd_prior, set: {tracers.giants.parallax_bayes.prior: edsd}}
+    - {name: wes_1.85, set: {tracers.cepheids.cepheid_pw.wesenheit_lambda: 1.85}}
