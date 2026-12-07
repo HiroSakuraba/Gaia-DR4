@@ -84,3 +84,23 @@ def test_bootstrap_propagates_pw_calibration(cfg):
     r = analysis.analyse(df, "cepheids", c, progress=lambda *_: None)
     assert "_pw_inputs" not in r["dist_info"]
     assert np.nanmedian(r["table"]["vc_err"]) > 0
+
+
+def test_literature_curves_load_and_score(cfg):
+    from mwdr4 import literature
+    curves = literature.load_all(cfg)
+    assert {c["name"] for c in curves} == {"eilers2019", "ou2024", "jiao2023", "wang2023"}
+    for c in curves:
+        d = c["data"]
+        assert len(d) >= 15 and d.notna().all().all()
+        assert c["meta"]["source_sha256"] and c["meta"]["doi"]
+        assert d["vc_kms"].between(150, 260).all() and d["R_kpc"].is_monotonic_increasing
+    sc = literature.score(cfg)
+    for r in sc.values():
+        assert r["as_published"]["fit_20_30"]["n_points"] >= 6
+
+
+def test_literature_sys_fraction_piecewise(cfg):
+    from mwdr4 import literature
+    f = literature.sys_fraction("ou2024", [10, 21.9, 22, 27], cfg)
+    assert list(f) == [0.03, 0.03, 0.15, 0.15]
