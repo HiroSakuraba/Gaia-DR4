@@ -1,0 +1,34 @@
+{
+  "branch": "MC4",
+  "params": {
+    "beta": 0.0015997584637481505,
+    "r_ir_kpc": 6.394388741263497,
+    "theta_c": [
+      2.0,
+      -2.5,
+      -1.4948660286305486,
+      -0.6635817388086691
+    ],
+    "u0_sq_over_c2_si": 1e-30,
+    "rho_lambda_max_si": 6e-27,
+    "v_screen_kms": 102.15263816238254
+  },
+  "objective": 236973.68427319996,
+  "success": true,
+  "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+  "n_galaxies": 163,
+  "n_points": 3271,
+  "reduced_chi2": 72.60223170134803,
+  "aic": 236987.68427319996,
+  "bic": 237030.33423039273,
+  "diagnostics": {
+    "obs_slope": 0.13792415107861047,
+    "obs_intercept": 9.71845830973269,
+    "obs_scatter_dex": 0.7947455647382142,
+    "model_slope": 2.972408441241182,
+    "model_intercept": 3.8572615459693655,
+    "model_scatter_dex": 0.21495509739783042,
+    "rms_delta_logg": 0.2222323174052976,
+    "median_delta_logg": -0.007577830915376893
+  }
+}

@@ -60,6 +60,7 @@ def main(argv=None):
     r = sub.add_parser("run"); r.add_argument("--tracer"); r.add_argument("--name", default=None)
     m = sub.add_parser("mock"); m.add_argument("--truth", default="mc4"); m.add_argument("--out", default="data_mock")
     m.add_argument("--n-giants", type=int, default=40000); m.add_argument("--n-cepheids", type=int, default=4000)
+    sub.add_parser("external", help="test the locked MC4 model on M31 and M33")
     lt = sub.add_parser("literature", help="score published curves against the locked criteria and plot them")
     lt.add_argument("--name", default="literature")
     s = sub.add_parser("sweep"); s.add_argument("--tracer"); s.add_argument("--name", default=None)
@@ -85,6 +86,11 @@ def main(argv=None):
         name = a.name or time.strftime("run_%Y%m%d_%H%M%S")
         _, sc = run_once(cfg, _tracers(cfg, a.tracer), config.resolve("results") / name)
         print(json.dumps(sc["by_tracer"], indent=1, default=_jsonable))
+    elif a.cmd == "external":
+        from . import external
+        res = external.run()
+        print(external.markdown(res))
+        print(f"written to {config.resolve('results/external')}")
     elif a.cmd == "literature":
         out = config.resolve("results") / a.name
         out.mkdir(parents=True, exist_ok=True)

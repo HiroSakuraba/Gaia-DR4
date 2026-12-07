@@ -1,6 +1,6 @@
-data/
-data_mock*/
-results/
+/data/
+/data_mock*/
+/results/
 __pycache__/
 *.pyc
 .pytest_cache/
