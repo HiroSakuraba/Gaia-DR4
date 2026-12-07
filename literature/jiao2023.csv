@@ -1,0 +1,27 @@
+# citation: Jiao, Hammer, Wang, Wang, Amram, Chemin & Yang 2023, A&A 678, A208
+# arxiv: 2309.00048 (v4)
+# doi: 10.1051/0004-6361/202347513
+# source: Table (tab:rc_z3) in arXiv LaTeX source AA_2023_47513.tex
+# source_sha256: f8a4b5c21316b2935f9619164448c9612f2a33d050f7ca6f896cbf1a25f48287
+# errors: include systematic uncertainties (stated in the paper)
+# tracer: Gaia DR3 (Wang et al. 2023 LIM sample, |z|<3 kpc), Jeans
+# R0_kpc: see paper
+R_kpc,vc_kms,err_minus_kms,err_plus_kms
+9.5,221.75,3.17,3.17
+10.5,223.32,3.02,3.02
+11.5,220.72,3.47,3.47
+12.5,222.92,3.19,3.19
+13.5,224.16,3.48,3.48
+14.5,221.6,4.2,4.2
+15.5,218.79,4.75,4.75
+16.5,216.38,4.96,4.96
+17.5,213.48,6.13,6.13
+18.5,209.17,4.42,4.42
+19.5,206.25,4.63,4.63
+20.5,202.54,4.4,4.4
+21.5,197.56,4.62,4.62
+22.5,197,3.81,3.81
+23.5,191.62,12.95,12.95
+24.5,187.12,8.06,8.06
+25.5,181.44,19.58,19.58
+26.5,175.68,24.68,24.68

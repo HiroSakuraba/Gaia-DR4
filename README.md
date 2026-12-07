@@ -62,6 +62,25 @@ python -m pytest -q tests
 
 The mocks obey the Jeans assumptions by construction. They test the code (frames, projection, likelihood, distances, bootstrap), not the physics. On an MC4-truth mock, both tracers recover v_c to within about 1 km/s from 7 to 31 kpc, and C1/C2 are not triggered. On a flat 225 km/s mock, C1 is triggered.
 
+## Published curves
+
+`literature/` holds four published circular-velocity curves. Each was extracted from the table in its paper's arXiv LaTeX source, and each CSV header records the citation, DOI, which table it came from, the source file's SHA-256, and what the error bars include:
+
+| File | Paper | Data | Errors in the table |
+|---|---|---|---|
+| `eilers2019.csv` | Eilers et al. 2019, ApJ 871, 120 | APOGEE giants, Gaia DR2 | statistical only (paper quotes ~2–5% systematics) |
+| `ou2024.csv` | Ou et al. 2024, MNRAS 528, 693 | APOGEE DR17 giants, Gaia DR3 | statistical only (paper quotes 2–4% to 22 kpc, >15% beyond) |
+| `jiao2023.csv` | Jiao et al. 2023, A&A 678, A208 | Gaia DR3 (Wang et al. sample) | include systematics |
+| `wang2023.csv` | Wang et al. 2023, ApJ 942, 12 | Gaia DR3 anticentre | as published |
+
+Every `run` draws them under the DR4 points (set `literature.overlay_on_run: false` to turn this off). To score each one against the locked criteria on its own, run:
+
+```bash
+python -m mwdr4 literature     # -> results/literature/: score table (md + json) and plot
+```
+
+Each curve is scored twice: with its published error bars, and with the systematic fractions its paper quotes added in quadrature (`literature.sys_fraction`). The curves use each paper's own solar parameters. They are **not independent** (Jiao reanalyses Wang's sample, and Ou extends the Eilers method), so they are never combined into one fit.
+
 ## Things to know before trusting a number
 
 - **Giant reach depends on distances.** With parallax alone, and the default floor of parallax/error ≥ 3 (without it the distance prior sets the outer bins), giants stop around 20–22 kpc. To reach farther, swap in spectrophotometric distances with `distance_method: external` (for example, DR4-based Bailer-Jones or StarHorse catalogues once they are released). `gspphot` is also available.
@@ -83,4 +102,6 @@ mwdr4/kinematics.py   per-bin ellipsoid likelihood (5D + 6D) and Jeans v_c
 mwdr4/analysis.py     binning, cuts, bootstrap
 mwdr4/compare.py      scoring and locked falsification criteria
 mwdr4/mock.py         mock catalogues with known v_c
+mwdr4/literature.py   published curves: loading, overlay, scoring
+literature/           published curves with provenance headers
 ```

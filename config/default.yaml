@@ -117,6 +117,22 @@ compare:
   # scoring (km/s). Replace with the output of `mwdr4 sweep` once you run it.
   sys_floor_kms: 3.0
 
+literature:
+  # Published curves (literature/<name>.csv) drawn on every run's plot and
+  # scored on their own by `python -m mwdr4 literature`.
+  dir: literature
+  curves: [eilers2019, ou2024, jiao2023, wang2023]
+  overlay_on_run: true
+  # Systematic fractions added in quadrature for the "with quoted systematics"
+  # scoring, as piecewise [R_from_kpc, fraction]. Taken from each paper's text:
+  # Eilers 2019 quotes ~2-5% total; Ou 2024 quotes 2-4% to 22 kpc and >15%
+  # beyond. Jiao 2023 errors already include systematics; Wang 2023 as published.
+  sys_fraction:
+    eilers2019: [[0, 0.035]]
+    ou2024: [[0, 0.03], [22, 0.15]]
+    jiao2023: [[0, 0.0]]
+    wang2023: [[0, 0.0]]
+
 sweep:
   # Each entry overrides config keys (dotted paths) for one systematics variant.
   variants:

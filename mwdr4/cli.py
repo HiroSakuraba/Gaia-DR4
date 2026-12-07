@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from . import analysis, compare, config, fetch, mock, plot
+from . import analysis, compare, config, fetch, literature, mock, plot
 
 
 def _tracers(cfg, only):
@@ -44,8 +44,9 @@ def run_once(cfg, tracers, out_dir: Path, log=print, make_plot=True):
     (out_dir / "score.json").write_text(json.dumps(sc, indent=1, default=_jsonable))
     pts.to_csv(out_dir / "points.csv", index=False)
     if make_plot:
+        lit = literature.load_all(cfg) if cfg.get("literature", {}).get("overlay_on_run") else None
         plot.curve_plot(results, compare.load_locked(cfg["compare"]["locked_prediction"]),
-                        out_dir / "rotation_curve.png")
+                        out_dir / "rotation_curve.png", literature=lit)
     return results, sc
 
 
@@ -59,6 +60,8 @@ def main(argv=None):
     r = sub.add_parser("run"); r.add_argument("--tracer"); r.add_argument("--name", default=None)
     m = sub.add_parser("mock"); m.add_argument("--truth", default="mc4"); m.add_argument("--out", default="data_mock")
     m.add_argument("--n-giants", type=int, default=40000); m.add_argument("--n-cepheids", type=int, default=4000)
+    lt = sub.add_parser("literature", help="score published curves against the locked criteria and plot them")
+    lt.add_argument("--name", default="literature")
     s = sub.add_parser("sweep"); s.add_argument("--tracer"); s.add_argument("--name", default=None)
     a = ap.parse_args(argv)
 
@@ -82,6 +85,18 @@ def main(argv=None):
         name = a.name or time.strftime("run_%Y%m%d_%H%M%S")
         _, sc = run_once(cfg, _tracers(cfg, a.tracer), config.resolve("results") / name)
         print(json.dumps(sc["by_tracer"], indent=1, default=_jsonable))
+    elif a.cmd == "literature":
+        out = config.resolve("results") / a.name
+        out.mkdir(parents=True, exist_ok=True)
+        sc = literature.score(cfg)
+        (out / "literature_score.json").write_text(json.dumps(sc, indent=1, default=_jsonable))
+        table = literature.markdown_table(sc)
+        (out / "literature_score.md").write_text(table + "\n")
+        plot.curve_plot([], compare.load_locked(cfg["compare"]["locked_prediction"]),
+                        out / "rotation_curve_literature.png", literature=literature.load_all(cfg),
+                        title="Published Milky Way curves vs locked MSTG/RNG MC4 prediction", xlim=(5, 32))
+        print(table)
+        print(f"written to {out}")
     elif a.cmd == "sweep":
         name = a.name or time.strftime("sweep_%Y%m%d_%H%M%S")
         base = config.resolve("results") / name

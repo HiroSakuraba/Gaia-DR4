@@ -1,0 +1,28 @@
+# citation: Wang, Chrobakova, Lopez-Corredoira & Sylos Labini 2023, ApJ 942, 12
+# arxiv: 2211.05668 (v2)
+# doi: 10.3847/1538-4357/aca27c
+# source: Table (tabrot) in arXiv LaTeX source HFW-3DRC-v1.tex
+# source_sha256: af6df79fe96537043b864dfd65024da897fd3afc3702cf4ab42cdc246a4beb38
+# errors: as published
+# tracer: Gaia DR3 anticentre (160<l<200, |Z|<3 kpc), Lucy inversion + Jeans
+# R0_kpc: see paper
+R_kpc,vc_kms,err_minus_kms,err_plus_kms
+9.5,221.3,2.5,2.5
+10.5,222.6,2.4,2.4
+11.5,220.5,2.4,2.4
+12.5,222.9,2.4,2.4
+13.5,224.1,2.2,2.2
+14.5,220.7,2.3,2.3
+15.5,218.1,2.3,2.3
+16.5,215.5,2.4,2.4
+17.5,213,2.6,2.6
+18.5,209.4,2.9,2.9
+19.5,205.4,3.1,3.1
+20.5,201.8,2.7,2.7
+21.5,198.4,3.3,3.3
+22.5,194.3,3.5,3.5
+23.5,193.7,2.4,2.4
+24.5,194.4,2.1,2.1
+25.5,178.5,7.4,7.4
+26.5,175.5,5.8,5.8
+27.5,175.3,7.7,7.7
