@@ -1,0 +1,58 @@
+# Baryon models and data for testing the locked MC4 model on galaxies outside
+# its SPARC fit. Neither M31 (NGC 224) nor M33 (NGC 598) is in the SPARC sample
+# used for the MC4 fit (checked against SPARC_Lelli2016c.mrt in the locked package).
+#
+# Two protocols, run side by side:
+#   zero_parameter   - stellar masses exactly as published; nothing is fitted.
+#   inner_calibrated - like the Milky Way lock: one stellar-mass scale factor
+#                      fitted to the primary curve inside inner_R_max, then the
+#                      outer curve is predicted. Gas is measured from HI and is
+#                      kept fixed (the "all_baryons" variant also scales the gas,
+#                      exactly as the MW lock did).
+
+defaults:
+  helium_factor: 1.33          # same factor the MC4 pipeline and both papers use
+  inner_R_max_rd: 2.2          # inner region = R <= 2.2 R_d (peak of the disc's own curve)
+  inner_R_max_rd_alt: 3.0      # sensitivity check
+  disc_softening_kpc: 0.02     # tabulated-disc solver; within ~1% of Freeman for an exponential disc
+
+galaxies:
+  m33:
+    label: M33
+    distance_kpc: 840
+    primary: {file: m33_corbelli2014.csv, label: "Corbelli et al. 2014 (HI)"}
+    crosschecks:
+      - {file: m33_kam2015_halpha.csv, label: "Kam et al. 2015 (Halpha, 0.5 kpc bins)", bin_kpc: 0.5}
+    stars:
+      # Stellar mass surface density from pixel-SED fitting (Corbelli et al. 2014,
+      # Table 1); integrates to 4.88e9 Msun (paper: M* = 4.9e9).
+      tabulated: {file: m33_corbelli2014.csv, column: sigma_star_msun_pc2}
+      variants: {published: 1.0}
+    gas:
+      hi: {file: m33_corbelli2014.csv, column: sigma_HI_msun_pc2}
+      h2: {profile: exponential, sigma0_msun_pc2: 10.0, scale_kpc: 2.2}   # Corbelli et al. 2014, Sec. 2.2
+    disc_scale_length_kpc: {fit_to_stellar_profile: [1.0, 8.0]}
+
+  m31:
+    label: M31
+    distance_kpc: 785
+    primary: {file: m31_corbelli2010.csv, label: "Corbelli et al. 2010 (HI)"}
+    crosschecks:
+      # Inside ~4 kpc the HI is dominated by bar/bulge non-circular motions (Chemin et al. 2009)
+      - {file: m31_chemin2009.csv, label: "Chemin et al. 2009 (HI)", R_min_kpc: 4.0}
+    stars:
+      # R-band decomposition of Chemin et al. 2009: Sersic bulge (n = 1.1, R_e = 1.3 kpc)
+      # plus exponential disc (R_d = 5.6 kpc). Masses from their M/L choices:
+      #   SSP: colour-based M/L, bulge 6.4e10 + disc 7.1e10 Msun
+      #   HYB: dynamical bulge M/L = 0.8, bulge 2.4e10 + disc 7.1e10 Msun
+      bulge: {profile: sersic, n: 1.1, Re_kpc: 1.3}
+      disc: {profile: exponential, Rd_kpc: 5.6}
+      variants:
+        SSP: {bulge_msun: 6.4e10, disc_msun: 7.1e10}
+        HYB: {bulge_msun: 2.4e10, disc_msun: 7.1e10}
+    gas:
+      hi: {file: m31_chemin2009.csv, column: sigma_HI_msun_pc2}
+      # 3.5e8 Msun of H2 (Chemin et al. 2009, from Dame et al. 1993). No profile is
+      # tabulated, so it is spread like the HI (it is ~8% of the HI mass).
+      h2: {profile: scaled_hi, total_msun: 3.5e8}
+    disc_scale_length_kpc: {value: 5.6}

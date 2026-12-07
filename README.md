@@ -81,6 +81,33 @@ python -m mwdr4 literature     # -> results/literature/: score table (md + json)
 
 Each curve is scored twice: with its published error bars, and with the systematic fractions its paper quotes added in quadrature (`literature.sys_fraction`). The curves use each paper's own solar parameters. They are **not independent** (Jiao reanalyses Wang's sample, and Ou extends the Eilers method), so they are never combined into one fit.
 
+## MC4 on M31 and M33 (out-of-sample, not part of the lock)
+
+`python -m mwdr4 external` runs the locked MC4 model on M31 and M33. Neither galaxy is in the SPARC sample MC4 was fitted to. Results go to `results/external/`: a score table (md and json) and one plot per galaxy.
+
+**The model.** `mwdr4/mc4.py` loads the locked pipeline and SPARC fit from `locked/`. It checks both against the SHA-256 values in the locked package and evaluates MC4 exactly as `mw_locked.py` did. A test checks that it reproduces the locked Milky Way curve to the digit.
+
+**Baryon models** (`external_galaxies/galaxies.yaml`, data in `external_galaxies/data/`, every file with a provenance header):
+
+| | Stars | Gas | Primary curve | Cross-check |
+|---|---|---|---|---|
+| M33 (840 kpc) | Tabulated stellar surface density from SED fitting, 4.9e9 Msun (Corbelli et al. 2014) | Tabulated HI + H2 profile, ×1.33 for helium (same paper) | Corbelli et al. 2014 HI, to 22.7 kpc | Kam et al. 2015 Hα, to 8 kpc |
+| M31 (785 kpc) | Sérsic bulge (n = 1.1, Re = 1.3 kpc) + exponential disc (Rd = 5.6 kpc). Two published mass choices: **SSP** (6.4e10 + 7.1e10) and **HYB** (2.4e10 + 7.1e10) (Chemin et al. 2009) | Tabulated HI ×1.33, plus 3.5e8 Msun of H2 spread like the HI (same paper) | Corbelli et al. 2010 HI (warped tilted rings), 8.5–36.5 kpc | Chemin et al. 2009 HI, R ≥ 4 kpc |
+
+M33's Table 1 comes from the published A&A online table (the arXiv source has only a placeholder row). It was transcribed twice, independently, with identical results, and its stellar column integrates to the paper's stated mass.
+
+**Protocols.**
+- *Zero-parameter:* published masses, nothing fitted.
+- *Inner-calibrated:* one stellar-mass scale factor is fitted on R ≤ 2.2 Rd and the rest of the curve is predicted. `all_baryons` also scales the gas, as the Milky Way lock did. A 3 Rd version shows how sensitive the result is to that radius.
+
+Scores are χ² inside and outside the calibration radius, plus the mean residual in a "mid" band and a "far" band (the outer half of the curve).
+
+**Caveats.**
+- The disc solver treats each disc as thin (softening 0.02 kpc), within ~1% of the exact exponential disc.
+- M31's disc is a smooth exponential. Chemin used the observed profile, which carries its wiggles.
+- Chemin and Corbelli disagree in M31's warped outer disc (beyond ~30 kpc). That region dominates the Chemin cross-check χ².
+- The tabulated gas ends at the last measured radius, which puts a small kink in M33's MC4 curve at 22.7 kpc.
+
 ## Things to know before trusting a number
 
 - **Giant reach depends on distances.** With parallax alone, and the default floor of parallax/error ≥ 3 (without it the distance prior sets the outer bins), giants stop around 20–22 kpc. To reach farther, swap in spectrophotometric distances with `distance_method: external` (for example, DR4-based Bailer-Jones or StarHorse catalogues once they are released). `gspphot` is also available.
@@ -103,5 +130,9 @@ mwdr4/analysis.py     binning, cuts, bootstrap
 mwdr4/compare.py      scoring and locked falsification criteria
 mwdr4/mock.py         mock catalogues with known v_c
 mwdr4/literature.py   published curves: loading, overlay, scoring
+mwdr4/mc4.py          locked MC4 model for any baryon model (hash-checked)
+mwdr4/baryons.py      Newtonian curves: tabulated discs, exponential disc, Sersic bulge
+mwdr4/external.py     M31/M33 test: protocols, scoring, plots
+external_galaxies/    galaxy definitions and rotation-curve data
 literature/           published curves with provenance headers
 ```
